@@ -1,8 +1,6 @@
 package app
 
 import (
-	"runtime"
-
 	"sdmm/internal/app/selfupdate"
 	"sdmm/internal/env"
 	"sdmm/internal/req"
@@ -32,6 +30,11 @@ func (a *app) checkForUpdatesV(forceAvailable bool) {
 		log.Print("application is up to date!")
 		return
 	}
+	// Fork releases are Windows-only, so other platforms have nothing to update to.
+	if manifest.DownloadLink() == "" {
+		log.Print("no update build for this platform:", manifest.Version)
+		return
+	}
 	if slice.StrContains(a.config().UpdateIgnore, manifest.Version) && !forceAvailable {
 		log.Print("ignoring update:", manifest.Version)
 		return
@@ -41,9 +44,9 @@ func (a *app) checkForUpdatesV(forceAvailable bool) {
 
 	a.menu.SetUpdateAvailable(manifest.Version, manifest.Description)
 
-	// Do force update only if we're using a concrete editor version.
-	//goland:noinspection GoBoolExpressions
-	if a.Prefs().Application.AutoUpdate && env.Version != env.Undefined {
+	// Do force update only if we're using a concrete editor version. A local build of
+	// an untagged commit is newer than any release, so it must not replace itself.
+	if a.Prefs().Application.AutoUpdate && env.IsReleaseVersion(env.Version) {
 		a.selfUpdate()
 	}
 }
@@ -51,16 +54,7 @@ func (a *app) checkForUpdatesV(forceAvailable bool) {
 func (a *app) selfUpdate() {
 	a.menu.SetUpdating()
 
-	var updateDownloadLink string
-
-	switch runtime.GOOS {
-	case "windows":
-		updateDownloadLink = remoteManifest.DownloadLinks.Windows
-	case "linux":
-		updateDownloadLink = remoteManifest.DownloadLinks.Linux
-	case "darwin":
-		updateDownloadLink = remoteManifest.DownloadLinks.MacOS
-	}
+	updateDownloadLink := remoteManifest.DownloadLink()
 
 	log.Print("updating with:", updateDownloadLink)
 

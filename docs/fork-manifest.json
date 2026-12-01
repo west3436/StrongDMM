@@ -1,0 +1,10 @@
+{
+  "name": "StrongDMM",
+  "version": "v2.18.0.alpha-mcp.2",
+  "description": "Self-updates now come from this fork's releases",
+  "downloadLinks": {
+    "windows": "https://github.com/west3436/StrongDMM/releases/download/%VERSION%/strongdmm-%VERSION%-x86_64-pc-windows-gnu.exe",
+    "linux": "",
+    "macOS": ""
+  }
+}

@@ -3,6 +3,7 @@ package selfupdate
 import (
 	"encoding/json"
 	"fmt"
+	"runtime"
 	"strings"
 
 	"sdmm/internal/env"
@@ -37,6 +38,19 @@ func ParseManifest(data []byte) (manifest Manifest, err error) {
 	replaceVersionPlaceholder(&manifest.DownloadLinks.MacOS, manifest.Version)
 
 	return manifest, nil
+}
+
+// DownloadLink returns the build for the running OS, or "" when the manifest has none.
+func (m Manifest) DownloadLink() string {
+	switch runtime.GOOS {
+	case "windows":
+		return m.DownloadLinks.Windows
+	case "linux":
+		return m.DownloadLinks.Linux
+	case "darwin":
+		return m.DownloadLinks.MacOS
+	}
+	return ""
 }
 
 func replaceVersionPlaceholder(url *string, version string) {
