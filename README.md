@@ -177,6 +177,9 @@ With Task installed:
     2. Run command:
         * **Windows:** `set RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu && cargo build --release`
         * **Linux / macOS:** `cargo build --release`
+    3. Copy the library to `third_party/sdmmparser/lib` without its LLVM bitcode sections (Go 1.27+ refuses to link them):
+        * **Windows / Linux:** `objcopy -R .llvmbc -R .llvmcmd target/release/libsdmmparser.a ../lib/libsdmmparser.a`
+        * **macOS:** `llvm-objcopy -R __LLVM,__bitcode -R __LLVM,__cmdline target/release/libsdmmparser.a ../lib/libsdmmparser.a`
 2. In the root directory:
     * `go build .`: Builds the editor (executable named `sdmm.exe`/`sdmm` in the root).
     * `go run .`: Runs the editor.

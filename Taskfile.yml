@@ -28,6 +28,7 @@ tasks:
     dir: third_party/sdmmparser/src
     cmds:
       - cargo clean
+      - '{{if eq OS "windows"}}cmd /C "if exist ..\lib\libsdmmparser.a del /Q ..\lib\libsdmmparser.a"{{else}}rm -f ../lib/libsdmmparser.a{{end}}'
 
   clean-editor:
     cmds:
@@ -43,8 +44,26 @@ tasks:
     vars:
       RUST_TARGET_DYN: "{{if eq .OS \"Windows_NT\"}}stable-x86_64-pc-windows-gnu{{else}}stable{{end}}"
       RUSTUP_TOOLCHAIN: "{{.RUST_TARGET | default .RUST_TARGET_DYN}}"
+      STRIP_ARGS: '{{if eq OS "darwin"}}-R __LLVM,__bitcode -R __LLVM,__cmdline{{else}}-R .llvmbc -R .llvmcmd{{end}}'
+    env:
+      RUSTUP_TOOLCHAIN: "{{.RUSTUP_TOOLCHAIN}}"
     cmds:
-      - RUSTUP_TOOLCHAIN={{.RUSTUP_TOOLCHAIN}} cargo build --release --locked
+      - cargo build --release --locked
+      # Go 1.27+ refuses to link archives with LLVM bitcode sections ("disallowed LTO section"), and Rust's
+      # prebuilt compiler_builtins always has them. Copy the library next to the header without those sections.
+      # The copy lives outside target/ because Go also scans every library under a -L directory.
+      # GNU objcopy goes first: llvm-objcopy turns COFF .bss into file data, adding ~34 MB of zeros to the Windows exe.
+      - |
+        OBJCOPY=""
+        for c in objcopy llvm-objcopy "$(rustc --print target-libdir)/../bin/rust-objcopy{{exeExt}}"; do
+          if command -v "$c" >/dev/null 2>&1; then OBJCOPY="$c"; break; fi
+        done
+        if [ -n "$OBJCOPY" ]; then
+          "$OBJCOPY" {{.STRIP_ARGS}} target/release/libsdmmparser.a ../lib/libsdmmparser.a
+        else
+          echo "warning: no objcopy found, copying sdmmparser unstripped; Go 1.27+ may fail with 'disallowed LTO section'" >&2
+          cp target/release/libsdmmparser.a ../lib/libsdmmparser.a
+        fi
 
   build-editor:
     cmds:
