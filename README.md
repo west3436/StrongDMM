@@ -36,6 +36,7 @@ The editor offers a range of new features:
 * Robust variables editor and variables preview;
 * Optional sanitization of variables;
 * Open with CLI.
+* Built-in MCP server for AI agents: create, edit, validate, render and save maps headlessly (`StrongDMM mcp`, see [docs/MCP.md](docs/MCP.md)).
 
 ...and a lot more...
 

@@ -37,5 +37,7 @@ func (ws *WsCreateMap) save(newPath string) {
 		}
 	}
 
-	data.Save()
+	if err := data.Save(); err != nil {
+		log.Print("unable to save new map:", err)
+	}
 }

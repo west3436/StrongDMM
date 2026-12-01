@@ -1,6 +1,8 @@
 package dmmsave
 
 import (
+	"fmt"
+
 	"sdmm/internal/dmapi/dmenv"
 
 	"sdmm/internal/dmapi/dmmap"
@@ -13,14 +15,22 @@ func Save(dme *dmenv.Dme, dmm *dmmap.Dmm, cfg Config) {
 	SaveV(dme, dmm, dmm.Path.Absolute, cfg)
 }
 
+// SaveV saves the map to the provided path and shows an error dialog to the user if the save failed.
 func SaveV(dme *dmenv.Dme, dmm *dmmap.Dmm, path string, cfg Config) {
+	if err := SaveE(dme, dmm, path, cfg); err != nil {
+		util.ShowErrorDialog(err.Error())
+	}
+}
+
+// SaveE saves the map to the provided path and returns an error if the save failed.
+// Unlike SaveV it never interacts with the user, so it's safe to use in a headless mode.
+func SaveE(dme *dmenv.Dme, dmm *dmmap.Dmm, path string, cfg Config) error {
 	log.Printf("save started [%s]...", path)
 
 	sp, err := makeSaveProcess(cfg, dme, dmm, path)
 	if err != nil {
 		log.Print("unable to start save process")
-		util.ShowErrorDialog("Unable to start save process")
-		return
+		return fmt.Errorf("unable to start save process: %w", err)
 	}
 
 	if cfg.SanitizeVariables {
@@ -30,10 +40,13 @@ func SaveV(dme *dmenv.Dme, dmm *dmmap.Dmm, path string, cfg Config) {
 	sp.handleReusedKeys()
 	if err = sp.handleLocationsWithoutKeys(); err != nil {
 		log.Print("unable to handle locations without keys:", err)
-		util.ShowErrorDialog("Unable to save the map: " + err.Error())
-		return
+		return fmt.Errorf("unable to save the map: %w", err)
 	}
-	sp.output.Save()
+	if err = sp.output.Save(); err != nil {
+		log.Print("unable to write the map:", err)
+		return fmt.Errorf("unable to write the map: %w", err)
+	}
 
 	log.Print("save finished")
+	return nil
 }

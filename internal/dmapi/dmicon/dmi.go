@@ -23,13 +23,30 @@ type Dmi struct {
 	TextureHeight int
 	Cols, Rows    int
 	Image         image.Image
-	Texture       uint32
 	States        map[string]*State
+
+	// texture is created lazily on the first access, so icons can be loaded
+	// without an OpenGL context (e.g. by the headless MCP server).
+	texture uint32
+}
+
+// Texture returns an OpenGL texture of the icon, creating it on the first call.
+// Must be called only from the thread with an active OpenGL context.
+func (d *Dmi) Texture() uint32 {
+	if d.texture == 0 {
+		if img, ok := d.Image.(*image.NRGBA); ok {
+			d.texture = platform.CreateTexture(img)
+		}
+	}
+	return d.texture
 }
 
 func (d *Dmi) free() {
+	if d.texture == 0 {
+		return
+	}
 	window.RunLater(func() {
-		gl.DeleteTextures(1, &d.Texture)
+		gl.DeleteTextures(1, &d.texture)
 	})
 }
 
@@ -69,7 +86,6 @@ func New(path string) (*Dmi, error) {
 		Cols:          width / iconMetadata.Width,
 		Rows:          height / iconMetadata.Height,
 		Image:         rgba,
-		Texture:       platform.CreateTexture(rgba),
 		States:        make(map[string]*State),
 	}
 
@@ -180,7 +196,7 @@ func (s Sprite) Image() image.Image {
 }
 
 func (s Sprite) Texture() uint32 {
-	return s.dmi.Texture
+	return s.dmi.Texture()
 }
 
 func (s Sprite) TextureWidth() int {
